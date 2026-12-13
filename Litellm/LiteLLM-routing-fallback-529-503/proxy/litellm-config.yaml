@@ -5,7 +5,7 @@
 # Snippet: merge model_list and router_settings into your existing LiteLLM
 # proxy config, or load it with the Router via the scripts in sdk/.
 model_list:
-  # Primary: EU profile, two entry Regions (entry-path redundancy, one serving Region)
+  # Primary: EU profile, called from two Regions
   - model_name: claude-opus
     litellm_params:
       model: bedrock/eu.anthropic.claude-opus-5-5
@@ -21,7 +21,7 @@ model_list:
       timeout: 300
       requestMetadata: {app: "llm-gateway", route: "eu-entry2"}
 
-  # Same-model routing: a profile verified to serve from a different Region
+  # Same-model routing: the global profile for the same model
   - model_name: claude-opus-global
     litellm_params:
       model: bedrock/global.anthropic.claude-opus-5-5
@@ -30,7 +30,7 @@ model_list:
       timeout: 300
       requestMetadata: {app: "llm-gateway", route: "global"}
 
-  # Model fallback: a different model (in our test, also served from eu-north-1)
+  # Model fallback: a different model that you have tested
   - model_name: claude-opus-5
     litellm_params:
       model: bedrock/eu.anthropic.claude-opus-5

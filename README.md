@@ -47,7 +47,7 @@ An AI gateway sits between your applications or agents and the models and tools 
 
 | Blueprint | Gateway | Status | What it shows |
 |-----------|---------|--------|---------------|
-| [LiteLLM routing and fallback for 529/503](Litellm/LiteLLM-routing-fallback-529-503/) | LiteLLM proxy and Python SDK | Available | Routing for Claude Opus 5.5 from the EU profile to the global profile, then fallback to Claude Opus 5. Retry, cooldown and timeout settings for Bedrock overload errors, and scripts that measure which Region serves each call |
+| [LiteLLM routing and fallback for 529/503](Litellm/LiteLLM-routing-fallback-529-503/) | LiteLLM proxy and Python SDK | Available | Routing for Claude Opus 5.5 from the EU profile to the global profile, then fallback to Claude Opus 5. Retry, cooldown and timeout settings for Bedrock overload errors, and scripts that show which Region processed each request |
 | [LiteLLM MCP gateway](Litellm/litellm-mcp-gateway/) | LiteLLM proxy: Enterprise (option A, IdP sign-in) or community edition (option B, per-user virtual key) | Available | Per-user Confluence access for Amazon Bedrock AgentCore agents through the Atlassian Rovo MCP server (v2). The user's team, from the company IdP or a per-user virtual key, decides which MCP tools the agent can call; the gateway holds each user's Atlassian OAuth token, so Confluence returns only what that person can see. Includes private Terraform for Amazon ECS |
 | AgentCore Gateway | Amazon Bedrock AgentCore Gateway | Coming soon | Turning APIs and Lambda functions into authenticated MCP tools for agents |
 

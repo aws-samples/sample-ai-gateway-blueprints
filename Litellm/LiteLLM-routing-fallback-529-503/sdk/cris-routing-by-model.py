@@ -1,16 +1,12 @@
 """
-Does CRIS routing behaviour vary by model?
+Which Region processed each request, per model?
 
 The AWS post "Implementing resilience patterns with Amazon Bedrock and LLM
-gateway" shows 10 requests on a US geographic profile split 10%/70%/20% across
-three Regions, and says "routing behavior varies by model; some models route
-dynamically across Regions based on real-time capacity, while others run in a
-fixed inference Region."
-
-A single-model measurement showed Claude Opus 5.5 pinned ~100% to one Region. This
-script tests several US-geo models side by side, same account, same entry Region,
-same moment, and tallies the ACTUAL serving Region from Bedrock model invocation
-logs (inferenceRegion).
+gateway" notes that routing behavior varies by model. This script sends the
+same small request to several models on US geographic profiles, from the same
+account and entry Region, and tallies the Region that processed each call from
+Bedrock model invocation logs (inferenceRegion). The result is specific to your
+account and the time of the run.
 
 Run:
     python cris-routing-by-model.py
@@ -100,14 +96,14 @@ for tag, m in pending:
     dist[m][tagmap.get(tag, "(not found)")] += 1
 
 print("\n" + "=" * 72)
-print(f"SERVING REGION DISTRIBUTION  (entry {ENTRY}, {N} calls per model)")
+print(f"INFERENCE REGION BY MODEL  (entry {ENTRY}, {N} calls per model)")
 print("=" * 72)
 for m in MODELS:
     c = dist[m]; total = sum(c.values())
     if not total:
         print(f"\n{m}: no successful calls"); continue
     regions = sorted(c.items(), key=lambda x: -x[1])
-    verdict = "PINNED (1 Region)" if len(regions) == 1 else f"SPREAD ({len(regions)} Regions)"
+    verdict = "1 Region" if len(regions) == 1 else f"{len(regions)} Regions"
     print(f"\n{m}  ->  {verdict}")
     for reg, n in regions:
         print(f"    {reg:18} {n:3}  ({100*n/total:.0f}%)")
