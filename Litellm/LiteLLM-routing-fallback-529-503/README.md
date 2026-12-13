@@ -122,9 +122,9 @@ Both configs send requests outside the EU, so use them only when your workload h
 
 When the EU profile returns errors, the hard shape moves along its ordered chain, while the weighted shape loses its EU share and the other destinations absorb the traffic.
 
-![Hard primary-Region and weighted routing shapes during an EU outage. The hard shape marks the EU path down and moves to the next destination in its ordered chain. The weighted shape loses its EU share while the other destinations continue serving.](./images/hard-vs-soft-outage-animated-light.gif)
+![Hard primary-Region and weighted routing shapes when the EU profile returns errors. The hard shape skips the EU path and moves to the next destination in its ordered chain. The weighted shape loses its EU share while the other destinations keep taking traffic.](./images/hard-vs-soft-failover-animated-light.gif)
 
-*EU outage, same two configs. In a mocked test on LiteLLM 1.109.1 with every EU call failing, the hard config served all requests from US (from JP when US also failed, and from global when every geo failed). The weighted config spread them across US, JP and AU, with a few reaching global.*
+*The EU profile returns errors, same two configs. In a mocked test on LiteLLM 1.109.1 with every EU call returning an error, the hard config sent all requests to US (to JP when US also returned errors, and to global when every geo did). The weighted config spread them across US, JP and AU, with a few reaching global.*
 
 Expect a one-time spike in cache writes right after traffic moves. Track the cache-hit ratio so you can tell a re-warm apart from a gateway change that breaks the cacheable prefix. For pricing, see [Prompt caching for faster model inference](https://docs.aws.amazon.com/bedrock/latest/userguide/prompt-caching.html).
 
