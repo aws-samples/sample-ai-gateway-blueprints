@@ -1,16 +1,17 @@
 """
-Does CRIS placement stay on one serving Region over time?
+Which Region processed each request, over time?
 
-cris-routing-by-model.py shows placement in a single burst. This script answers
-the follow-up question: does the serving Region for a given
-(account, entry Region, model, profile) stay fixed for hours, or does it move?
+cris-routing-by-model.py reads inferenceRegion for a single burst of calls. This
+script repeats the reading at intervals, for a given (account, entry Region,
+model, profile). The result is specific to your account and the time of the run.
 
 Method
 ------
 Every INTERVAL minutes, for DURATION hours, send CALLS_PER_ROUND small requests
 per (profile, entry Region) target. Each call carries a unique requestMetadata
-trace tag. After each round, resolve the ACTUAL serving Region from Bedrock model
-invocation logs (inferenceRegion), written in the entry Region's log group.
+trace tag. After each round, read the Region that processed each call from
+Bedrock model invocation logs (inferenceRegion), written in the entry Region's
+log group.
 
 Every call is appended to a CSV as soon as it resolves, so a crash or Ctrl+C
 loses nothing. Re-running with --report reads the CSV and prints the summary
@@ -18,17 +19,17 @@ and chart without sending new calls.
 
 Output
 ------
-  cris-pinning-<timestamp>.csv   one row per call
-  cris-pinning-<timestamp>.png   serving Region vs time, one panel per target
-  printed summary                per target: share by Region, number of Region
-                                 changes between rounds, longest pinned stretch
+  cris-region-<timestamp>.csv    one row per call
+  cris-region-<timestamp>.png    inferenceRegion vs time, one panel per target
+  printed summary                per target: share by Region and number of
+                                 Region changes between rounds
 
 Run
 ---
-  python cris-pinning-over-time.py                     # 24h, every 15 min
-  python cris-pinning-over-time.py --hours 48 --interval 10
-  python cris-pinning-over-time.py --hours 0.5 --interval 2   # quick smoke test
-  python cris-pinning-over-time.py --report cris-pinning-20261108-2100.csv
+  python cris-region-over-time.py                     # 24h, every 15 min
+  python cris-region-over-time.py --hours 48 --interval 10
+  python cris-region-over-time.py --hours 0.5 --interval 2   # quick smoke test
+  python cris-region-over-time.py --report cris-region-<timestamp>.csv
 
 Prereqs: model invocation logging enabled in every entry Region below.
 Cost: tiny prompts, max_tokens=5. 24h at 15 min x 5 calls x 3 targets = 1,440 calls.
@@ -49,12 +50,11 @@ from litellm import completion
 from aws_bedrock_token_generator import provide_token
 
 LOG_GROUP = "/aws/bedrock/model-invocations"
-TEST_NAME = "cris-pinning"
+TEST_NAME = "cris-region-over-time"
 
 # (label, inference profile, entry Region). Add or remove targets freely.
-# Two entry Regions on the same profile test "call Region does not change
-# serving Region"; global vs eu tests "Global and Geo can resolve to the same
-# serving Region".
+# The defaults call the EU profile from two entry Regions and the global
+# profile from one.
 TARGETS = [
     ("opus-eu@eu-west-1",      "eu.anthropic.claude-opus-5-5",     "eu-west-1"),
     ("opus-eu@eu-north-1",     "eu.anthropic.claude-opus-5-5",     "eu-north-1"),
@@ -77,7 +77,7 @@ def token_for(region):
 
 
 def one_call(rnd, label, profile, entry):
-    tag = f"pin-{uuid.uuid4().hex[:12]}"
+    tag = f"region-{uuid.uuid4().hex[:12]}"
     row = dict(ts_utc=datetime.now(timezone.utc).isoformat(timespec="seconds"),
                round=rnd, target=label, profile=profile, entry_region=entry,
                trace_tag=tag, status="ok", latency_ms="", inference_region="",
@@ -175,7 +175,7 @@ def report(csv_path):
         by_target[r["target"]].append(r)
 
     print("\n" + "=" * 78)
-    print(f"CRIS PLACEMENT OVER TIME  ({csv_path})")
+    print(f"INFERENCE REGION OVER TIME  ({csv_path})")
     print("=" * 78)
     for label, rs in by_target.items():
         ok = [r for r in rs if r["status"] == "ok"
@@ -188,7 +188,7 @@ def report(csv_path):
         hrs = (datetime.fromisoformat(t1) - datetime.fromisoformat(t0)).total_seconds() / 3600
         share = Counter(r["inference_region"] for r in ok)
 
-        # Majority serving Region per round, then count changes between rounds.
+        # Majority Region per round, then count changes between rounds.
         per_round = {}
         for rnd in sorted({int(r["round"]) for r in ok}):
             c = Counter(r["inference_region"] for r in ok if int(r["round"]) == rnd)
@@ -240,7 +240,7 @@ def plot(by_target, out_png):
         ax.set_title(label, fontsize=9, loc="left")
         ax.grid(axis="x", alpha=0.3)
     axes[-1, 0].set_xlabel("time (UTC)")
-    fig.suptitle("Serving Region (inferenceRegion) over time", fontsize=11)
+    fig.suptitle("inferenceRegion over time", fontsize=11)
     fig.tight_layout()
     fig.savefig(out_png, dpi=150)
     print(f"\nchart: {out_png}")
@@ -258,7 +258,7 @@ if __name__ == "__main__":
     if a.report:
         report(a.report)
     else:
-        out = a.out or f"cris-pinning-{datetime.now():%Y%m%d-%H%M}.csv"
+        out = a.out or f"cris-region-{datetime.now():%Y%m%d-%H%M}.csv"
         try:
             run(a.hours, a.interval, a.calls, out)
         except KeyboardInterrupt:

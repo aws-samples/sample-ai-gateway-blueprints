@@ -1,31 +1,29 @@
 """
-Prompt caching under Bedrock cross-region inference (CRIS) -- empirical probe.
+Prompt caching with Amazon Bedrock cross-Region inference (CRIS): what happens
+to cache writes and reads when the same prompt goes through different
+geographic profiles.
 
-Investigates the cache-locality cost of multi-geo routing, to answer:
-  Q1. Are prompt caches strictly Region-local (no cross-Region replication)?
-  Q2. When CRIS places a request in a Region with no warm cache, is it a cold
-      start + full re-write billed at the cache-WRITE rate?
-  Q3. Is CRIS placement cache-aware (affinity to the Region holding a warm
-      cache), or purely capacity/availability-driven?
-  Q4. Within the TTL window, if traffic returns to the original serving Region,
-      is the cache still warm, or can placement churn invalidate it?
+It answers:
+  Q1. Is a prompt cache entry reused when the same prompt goes through another
+      geographic profile, or is the prefix written again?
+  Q2. Within the TTL window, if traffic returns to the original profile, is the
+      original entry still read?
 
 METHOD
 ------
 Each call sends an identical large prompt with an explicit cache checkpoint
 (cache_control: ephemeral). We read two usage fields LiteLLM surfaces for
 Bedrock:
-    cache_creation_input_tokens  -> a cache WRITE happened (cold / (re)build)
-    cache_read_input_tokens      -> a cache HIT (warm) on the serving Region
-We also resolve the ACTUAL serving Region (inferenceRegion) from Bedrock Model
-Invocation Logging, matched by a unique requestMetadata trace tag (the serving
-Region is NOT in the API response).
+    cache_creation_input_tokens  -> a cache WRITE happened (new entry)
+    cache_read_input_tokens      -> a cache READ happened (entry reused)
+We also read the Region that processed each call (inferenceRegion) from Bedrock
+model invocation logs, matched by a unique requestMetadata trace tag.
 
 Interpretation:
-  WRITE on a Region   => that Region had no warm cache for this prefix.
-  READ on a Region    => that Region already had the prefix cached (warm).
-  Compare the serving Region across calls to see whether CRIS kept affinity to
-  the warm Region (reads persist) or churned to a cold one (new writes appear).
+  WRITE  => no entry for this prefix was available where the request ran.
+  READ   => the prefix was already cached there.
+The Amazon Bedrock prompt caching documentation describes this behaviour: a
+request processed in another Region writes a new entry instead of reading one.
 
 PREREQS: model invocation logging enabled in the entry regions used below
 (see enable_bedrock_invocation_logging.py) so inferenceRegion can be resolved.
@@ -82,7 +80,7 @@ def call(prefix_geo: str, entry_region: str):
     }
 
 
-def serving_region(tag: str, entry_region: str, *, attempts=10, delay=20):
+def inference_region(tag: str, entry_region: str, *, attempts=10, delay=20):
     """Resolve inferenceRegion for a tag from invocation logs (entry region)."""
     logs = boto3.client("logs", region_name=entry_region)
     start = int((time.time() - 600) * 1000)
@@ -101,9 +99,9 @@ def serving_region(tag: str, entry_region: str, *, attempts=10, delay=20):
 
 
 def show(label, tag, usage, entry, resolve=True):
-    served = serving_region(tag, entry) if resolve else "(skipped)"
+    served = inference_region(tag, entry) if resolve else "(skipped)"
     kind = "WRITE" if usage["write"] else ("READ" if usage["read"] else "none")
-    print(f"  {label:34} entry={entry:14} served={served:16} "
+    print(f"  {label:34} entry={entry:14} region={served:16} "
           f"{kind:5} write={usage['write']:5} read={usage['read']:5}")
     return served
 
@@ -113,12 +111,12 @@ def main():
     print("PROMPT CACHE UNDER CRIS -- empirical probe")
     print("=" * 78)
 
-    # --- EXPERIMENT A: same geo, repeated -> affinity + warm-cache behaviour --
-    # (Q3, Q4) Fire several identical calls on the SAME geo. First is a WRITE;
-    # if CRIS keeps affinity to the warm region, the rest are READs. A WRITE
-    # reappearing mid-sequence = placement churned to a cold region.
-    print("\n[A] Same geo (eu), repeated calls -- expect 1 write then reads if\n"
-          "    placement is cache-sticky within the TTL window:")
+    # --- EXPERIMENT A: same profile, repeated calls ---------------------------
+    # Fire several identical calls on the SAME profile. The first is a WRITE;
+    # the rest are READs while the entry is reused. A WRITE reappearing
+    # mid-sequence means a new entry was written.
+    print("\n[A] Same profile (eu), repeated calls -- expect 1 write, then reads\n"
+          "    within the TTL window:")
     first_tag, first_u = call("eu", "eu-west-1")
     a_regions = [show("A1 (cold build expected)", first_tag, first_u, "eu-west-1")]
     for i in range(2, 7):
@@ -126,30 +124,31 @@ def main():
         t, u = call("eu", "eu-west-1")
         a_regions.append(show(f"A{i}", t, u, "eu-west-1"))
 
-    # --- EXPERIMENT B: cross-geo, same prompt -> region-locality (Q1, Q2) -----
-    # Warm eu first (done in A), then hit a DIFFERENT geo that serves from a
-    # different region. A full WRITE there => caches are region-local and a cold
-    # region pays the write rate. A READ => cross-region cache sharing.
-    print("\n[B] Cross-geo, SAME prompt -- does a different serving region reuse\n"
-          "    the eu warm cache (READ) or pay a fresh WRITE (region-local)?")
+    # --- EXPERIMENT B: other geographic profiles, same prompt (Q1) ------------
+    # The eu entry exists (written in A). Send the same prompt through other
+    # geographic profiles. A full WRITE there => the entry is not shared and
+    # the call pays the write rate. A READ => the entry was reused.
+    print("\n[B] Other geographic profiles, SAME prompt -- is the eu cache entry\n"
+          "    reused (READ) or written again (WRITE)?")
     for geo, entry in [("us", "us-east-1"), ("jp", "ap-northeast-1"),
                        ("au", "ap-southeast-2")]:
         t, u = call(geo, entry)
         show(f"B {geo}", t, u, entry)
 
-    # --- EXPERIMENT C: return to eu within TTL (Q4) ---------------------------
+    # --- EXPERIMENT C: return to eu within TTL (Q2) ---------------------------
     print("\n[C] Return to eu within TTL -- is the original eu cache still warm?")
     t, u = call("eu", "eu-west-1")
     show("C eu (return)", t, u, "eu-west-1")
 
     print("\n" + "=" * 78)
-    print("READ the WRITE/READ column against the served-region column:")
-    print("  * eu calls all READ after the first + all served from one region")
-    print("    => region-local cache + cache-sticky placement within TTL.")
-    print("  * cross-geo calls WRITE afresh => caches are strictly region-local;")
-    print("    a cold serving region pays the full cache-WRITE rate (Q1+Q2).")
-    print("  * a WRITE reappearing on eu => placement churned off the warm")
-    print("    region (Q3/Q4: placement is capacity-driven, not cache-aware).")
+    print("How to read the WRITE/READ column:")
+    print("  * eu calls READ after the first => the entry is reused while")
+    print("    requests stay on the same profile, within the TTL.")
+    print("  * calls through other geographic profiles WRITE afresh => the entry")
+    print("    is not shared; the first call there pays the cache-WRITE rate (Q1).")
+    print("  * the return to eu READs => the original entry is still there (Q2).")
+    print("    A WRITE instead means a new entry was written; compare the region")
+    print("    column and the TTL.")
     print("=" * 78)
 
 

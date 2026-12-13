@@ -1,17 +1,17 @@
 """
 Claude Opus 5.5 on Amazon Bedrock: HARD EU-FIRST routing (LiteLLM SDK Router).
-"EU unless EU is down." Proxy equivalent: ../proxy/litellm-config-hard-eu.yaml
+"EU unless EU returns errors." Proxy equivalent: ../proxy/litellm-config-hard-eu.yaml
 
 The primary alias pool (claude-opus-5-5) is EU only, so 100% of normal traffic
-is served from one Region (eu-north-1) with one warm prompt cache. Each other
-geo is a separate alias reached only through an ordered `fallbacks` chain:
+goes through the eu. profile, with one warm prompt cache. Each other geo is a
+separate alias reached only through an ordered `fallbacks` chain:
 EU -> US -> JP -> AU -> global. LiteLLM moves to the next alias only after the
-current alias's pool is exhausted (retries and cooldowns), so cross-geo cache
-writes happen only during an EU outage.
+current alias has used its retries and its deployments are in cooldown, so
+cross-geo cache writes happen only after a move to another geo.
 
-Serving Regions measured in one account (placement can differ in yours):
-    eu. -> eu-north-1      us. -> us-east-1      jp. -> ap-northeast-1
-    au. -> ap-southeast-4  global. -> worldwide (ap-southeast-4 when measured)
+Amazon Bedrock selects the Region that processes each request, within the
+profile's geography (worldwide for global.). To see where your requests were
+processed, read `inferenceRegion` in the model invocation logs.
 
 No data-residency constraint is assumed: failover sends requests outside the EU.
 
@@ -52,14 +52,14 @@ def deployment(alias: str, profile: str, entry_region: str, geo: str, tier: str)
 
 
 model_list = [
-    # Primary: EU only. Two entry Regions give entry-path redundancy; both serve
-    # from eu-north-1, so the fallback chain covers an eu-north-1 capacity event.
+    # Primary: EU only, called from two entry Regions. The fallback chain covers
+    # the case where both return errors.
     deployment("claude-opus-5-5", "eu.anthropic.claude-opus-5-5", "eu-central-1", "eu", "primary"),
     deployment("claude-opus-5-5", "eu.anthropic.claude-opus-5-5", "eu-west-1", "eu", "primary-entry2"),
     # Routing aliases: same model, one geo each, reached only via the fallbacks chain.
     deployment("claude-opus-5-5-us", "us.anthropic.claude-opus-5-5", "us-east-1", "us", "route-1"),
     deployment("claude-opus-5-5-jp", "jp.anthropic.claude-opus-5-5", "ap-northeast-1", "jp", "route-2"),
-    # AU before global: both landed on ap-southeast-4 when measured.
+    # AU is the last geographic profile before global.
     deployment("claude-opus-5-5-au", "au.anthropic.claude-opus-5-5", "ap-southeast-2", "au", "route-3"),
     # Last resort: global profile, two entry Regions.
     deployment("claude-opus-5-5-global", "global.anthropic.claude-opus-5-5", "eu-central-1", "global", "last-resort"),
@@ -103,7 +103,7 @@ async def main():
     )
     print("served by deployment:", resp._hidden_params.get("model_id"))
     print(resp.choices[0].message.content)
-    # The serving Region is not in the response. Read inferenceRegion from the
+    # To see where the request was processed, read inferenceRegion from the
     # Bedrock invocation log in the entry Region, filtered by requestMetadata.
 
 

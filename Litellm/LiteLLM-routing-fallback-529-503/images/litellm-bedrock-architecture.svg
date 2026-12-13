@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1270 710" width="1270" height="710" font-family="'Amazon Ember','Segoe UI',Arial,sans-serif">
 <title>Amazon Bedrock routing and fallback through a LiteLLM gateway</title>
-<desc>An application calls a self-hosted LiteLLM gateway, which assumes an IAM role with AWS STS and calls Amazon Bedrock. Primary: the EU inference profile for Claude Opus 5.5, entered from eu-west-1, serving from eu-north-1. Same-model routing: the global profile for Claude Opus 5.5, entered from eu-north-1, serving from ap-southeast-4, used only when the EU pool is exhausted. Model fallback: the EU profile for Claude Opus 5, entered from eu-west-1 and serving from eu-north-1, used only when Claude Opus 5.5 is exhausted on every route. Each entry Region writes model invocation logs, including inferenceRegion, to Amazon CloudWatch Logs, with CloudWatch alarms separating 429 from 503 errors.</desc>
+<desc>An application calls a self-hosted LiteLLM gateway, which assumes an IAM role with AWS STS and calls Amazon Bedrock. Primary: the EU inference profile for Claude Opus 5.5, called from eu-west-1. Same-model routing: the global profile for Claude Opus 5.5, called from eu-north-1, used only after retries on the primary profile. Model fallback: the EU profile for Claude Opus 5, called from eu-west-1, used only after both Claude Opus 5.5 routes return errors. Each entry Region writes model invocation logs, including inferenceRegion, to Amazon CloudWatch Logs, with CloudWatch alarms separating 429 throttles from 5xx server errors, which include both 503 and 529.</desc>
 <defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M 1 1 L 9 5 L 1 9" fill="none" stroke="#000" stroke-width="1.2"/></marker></defs>
 <rect x="0" y="0" width="1270" height="710" fill="#ffffff"/>
 <g transform="translate(56,196) scale(1.0000)">
@@ -64,7 +64,6 @@
 <text x="584" y="316" font-family="'Amazon Ember','Segoe UI',Arial,sans-serif" font-size="11" font-weight="normal" fill="#16191f" text-anchor="middle">Amazon Bedrock</text>
 <text x="584" y="330" font-family="'Amazon Ember','Segoe UI',Arial,sans-serif" font-size="11" font-weight="normal" fill="#16191f" text-anchor="middle">eu. profile, Claude Opus 5.5</text>
 <text x="584" y="346" font-family="'Amazon Ember','Segoe UI',Arial,sans-serif" font-size="10" font-weight="normal" fill="#444" text-anchor="middle" font-style="italic">primary</text>
-<text x="584" y="359" font-family="'Amazon Ember','Segoe UI',Arial,sans-serif" font-size="10" font-weight="normal" fill="#444" text-anchor="middle" font-style="italic">serves eu-north-1 today</text>
 <g transform="translate(776,250) scale(0.7500)">
     <title>Icon-Architecture/48/Arch_Amazon-Bedrock_48</title>
     <g id="bedrock-Icon-Architecture/48/Arch_Amazon-Bedrock_48" stroke="none" stroke-width="1" fill="none" fill-rule="evenodd">
@@ -79,7 +78,6 @@
 <text x="800" y="316" font-family="'Amazon Ember','Segoe UI',Arial,sans-serif" font-size="11" font-weight="normal" fill="#16191f" text-anchor="middle">Amazon Bedrock</text>
 <text x="800" y="330" font-family="'Amazon Ember','Segoe UI',Arial,sans-serif" font-size="11" font-weight="normal" fill="#16191f" text-anchor="middle">eu. profile, Claude Opus 5</text>
 <text x="800" y="346" font-family="'Amazon Ember','Segoe UI',Arial,sans-serif" font-size="10" font-weight="normal" fill="#444" text-anchor="middle" font-style="italic">model fallback: different model</text>
-<text x="800" y="359" font-family="'Amazon Ember','Segoe UI',Arial,sans-serif" font-size="10" font-weight="normal" fill="#444" text-anchor="middle" font-style="italic">serves eu-north-1 today</text>
 <g transform="translate(560,440) scale(1.0000)">
     <title>Icon-Resource/Management-Governance/Res_Amazon-CloudWatch_Logs_48</title>
     <g id="cwlogs-Icon-Resource/Management-Governance/Res_Amazon-CloudWatch_Logs_48" stroke="none" stroke-width="1" fill="none" fill-rule="evenodd">
@@ -96,7 +94,8 @@
     </g>
 </g>
 <text x="800" y="506.0" font-family="'Amazon Ember','Segoe UI',Arial,sans-serif" font-size="10.5" font-weight="normal" fill="#16191f" text-anchor="middle">Amazon CloudWatch</text>
-<text x="800" y="519.5" font-family="'Amazon Ember','Segoe UI',Arial,sans-serif" font-size="10.5" font-weight="normal" fill="#16191f" text-anchor="middle">alarms: 429 vs 503</text>
+<text x="800" y="519.5" font-family="'Amazon Ember','Segoe UI',Arial,sans-serif" font-size="10.5" font-weight="normal" fill="#16191f" text-anchor="middle">alarms: 429 vs 5xx</text>
+<text x="800" y="536" font-family="'Amazon Ember','Segoe UI',Arial,sans-serif" font-size="10" font-weight="normal" fill="#444" text-anchor="middle" font-style="italic">5xx includes 503 and 529</text>
 <rect x="920" y="190" width="290" height="400" fill="none" stroke="#5a7a9a" stroke-width="1.2" stroke-dasharray="6 4"/>
 <g transform="translate(926,196) scale(0.6000)">
     <title>Icon-Architecture-Group/32/Region_32</title>
@@ -119,9 +118,7 @@
 </g>
 <text x="1065" y="316" font-family="'Amazon Ember','Segoe UI',Arial,sans-serif" font-size="11" font-weight="normal" fill="#16191f" text-anchor="middle">Amazon Bedrock</text>
 <text x="1065" y="330" font-family="'Amazon Ember','Segoe UI',Arial,sans-serif" font-size="11" font-weight="normal" fill="#16191f" text-anchor="middle">global. profile, Claude Opus 5.5</text>
-<text x="1065" y="346" font-family="'Amazon Ember','Segoe UI',Arial,sans-serif" font-size="10" font-weight="normal" fill="#444" text-anchor="middle" font-style="italic">same-model routing:</text>
-<text x="1065" y="359" font-family="'Amazon Ember','Segoe UI',Arial,sans-serif" font-size="10" font-weight="normal" fill="#444" text-anchor="middle" font-style="italic">different serving Region</text>
-<text x="1065" y="372" font-family="'Amazon Ember','Segoe UI',Arial,sans-serif" font-size="10" font-weight="normal" fill="#444" text-anchor="middle" font-style="italic">serves ap-southeast-4 today</text>
+<text x="1065" y="346" font-family="'Amazon Ember','Segoe UI',Arial,sans-serif" font-size="10" font-weight="normal" fill="#444" text-anchor="middle" font-style="italic">same-model routing</text>
 <g transform="translate(1041,440) scale(1.0000)">
     <title>Icon-Resource/Management-Governance/Res_Amazon-CloudWatch_Logs_48</title>
     <g id="cwlogs-Icon-Resource/Management-Governance/Res_Amazon-CloudWatch_Logs_48" stroke="none" stroke-width="1" fill="none" fill-rule="evenodd">
@@ -135,9 +132,9 @@
 <path d="M 260 196 V 80 H 640" fill="none" stroke="#000" stroke-width="1.2" marker-end="url(#arrow)"/><circle cx="410" cy="66" r="9" fill="#16191f"/><text x="410" y="70" font-family="'Amazon Ember','Segoe UI',Arial,sans-serif" font-size="11" font-weight="bold" fill="#fff" text-anchor="middle">2</text>
 <path d="M 284 230 H 520 V 274 H 560" fill="none" stroke="#000" stroke-width="1.2" marker-end="url(#arrow)"/><circle cx="470" cy="216" r="9" fill="#16191f"/><text x="470" y="220" font-family="'Amazon Ember','Segoe UI',Arial,sans-serif" font-size="11" font-weight="bold" fill="#fff" text-anchor="middle">3</text>
 <path d="M 284 246 H 400 V 650 H 1244 V 274 H 1089" fill="none" stroke="#000" stroke-width="1.2" stroke-dasharray="6 4" marker-end="url(#arrow)"/><circle cx="400" cy="600" r="9" fill="#16191f"/><text x="400" y="604" font-family="'Amazon Ember','Segoe UI',Arial,sans-serif" font-size="11" font-weight="bold" fill="#fff" text-anchor="middle">4</text>
-<text x="820" y="642.0" font-family="'Amazon Ember','Segoe UI',Arial,sans-serif" font-size="10.5" font-weight="normal" fill="#16191f" text-anchor="middle" font-style="italic">same-model routing, only when the EU pool is exhausted</text>
+<text x="820" y="642.0" font-family="'Amazon Ember','Segoe UI',Arial,sans-serif" font-size="10.5" font-weight="normal" fill="#16191f" text-anchor="middle" font-style="italic">same-model routing, only after retries on the primary profile</text>
 <path d="M 284 212 H 430 V 176 H 800 V 250" fill="none" stroke="#000" stroke-width="1.2" stroke-dasharray="2 3" marker-end="url(#arrow)"/><circle cx="430" cy="194" r="9" fill="#16191f"/><text x="430" y="198" font-family="'Amazon Ember','Segoe UI',Arial,sans-serif" font-size="11" font-weight="bold" fill="#fff" text-anchor="middle">5</text>
-<text x="640" y="170.0" font-family="'Amazon Ember','Segoe UI',Arial,sans-serif" font-size="10.5" font-weight="normal" fill="#16191f" text-anchor="middle" font-style="italic">model fallback, only when Claude Opus 5.5 is exhausted on every route</text>
+<text x="640" y="170.0" font-family="'Amazon Ember','Segoe UI',Arial,sans-serif" font-size="10.5" font-weight="normal" fill="#16191f" text-anchor="middle" font-style="italic">model fallback, only after both Claude Opus 5.5 routes return errors</text>
 <path d="M 560 274 H 496 V 464 H 560" fill="none" stroke="#000" stroke-width="1.2" marker-end="url(#arrow)"/><circle cx="496" cy="410" r="9" fill="#16191f"/><text x="496" y="414" font-family="'Amazon Ember','Segoe UI',Arial,sans-serif" font-size="11" font-weight="bold" fill="#fff" text-anchor="middle">6</text>
 <path d="M 1041 274 H 936 V 464 H 1041" fill="none" stroke="#000" stroke-width="1.2" marker-end="url(#arrow)"/><circle cx="936" cy="410" r="9" fill="#16191f"/><text x="936" y="414" font-family="'Amazon Ember','Segoe UI',Arial,sans-serif" font-size="11" font-weight="bold" fill="#fff" text-anchor="middle">7</text>
 <line x1="56" y1="686" x2="80" y2="686" stroke="#000" stroke-width="1.2" marker-end="url(#arrow)"/>
@@ -147,5 +144,5 @@
 <line x1="350" y1="686" x2="374" y2="686" stroke="#000" stroke-width="1.2" stroke-dasharray="2 3" marker-end="url(#arrow)"/>
 <text x="382" y="690.0" font-family="'Amazon Ember','Segoe UI',Arial,sans-serif" font-size="10.5" font-weight="normal" fill="#16191f" text-anchor="start">model fallback</text>
 <rect x="490" y="679" width="24" height="14" fill="none" stroke="#5a7a9a" stroke-width="1.2" stroke-dasharray="6 4"/>
-<text x="522" y="690.0" font-family="'Amazon Ember','Segoe UI',Arial,sans-serif" font-size="10.5" font-weight="normal" fill="#16191f" text-anchor="start">AWS Region you call from (the serving Region is chosen by Bedrock)</text>
+<text x="522" y="690.0" font-family="'Amazon Ember','Segoe UI',Arial,sans-serif" font-size="10.5" font-weight="normal" fill="#16191f" text-anchor="start">AWS Region you call from (Amazon Bedrock selects the Region that processes each request)</text>
 </svg>
